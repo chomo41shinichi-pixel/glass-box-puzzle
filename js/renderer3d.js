@@ -1,10 +1,17 @@
-// Three.js を使った3Dガラス容器・箱・おじさん・影・投げるアニメーションの表示
+// Three.js を使った3Dガラス容器・箱・高い飛び込み台・おじさん2人・影・投げ下ろすアニメーションの表示
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { BOX_TYPES, GRID_SIZE } from './config.js';
 
 const BOX_VISUAL_SIZE = 0.92;
 const HALF_GRID = GRID_SIZE / 2;
-const PLATFORM_Z = HALF_GRID + 1.55; // おじさんが立つ飛び込み台のZ座標（手前）
+
+// 飛び込み台はガラス容器の上の縁(y=6.0)より高い位置に配置し、
+// 今の見下ろし角度のまま容器の中の箱と重ならない手前位置に置く
+const PLATFORM_TOP_Y = GRID_SIZE + 0.28; // y = 6.28（容器の縁 6.0 より高い）
+const PLATFORM_Z = 9.75; // カメラからの視線で容器の下端と十分なすき間を保つ手前位置
+const HELD_BOX_SIZE = 0.78;
+const HELD_BOX_OFFSET_X = HELD_BOX_SIZE / 2 + 0.005; // 2個の箱がぴたりとくっついた1組
+const MAN_OUTSIDE_OFFSET_X = HELD_BOX_SIZE + 0.30; // 左の人は組の左側、右の人は組の右側に立つ
 
 /**
  * 記号をCanvasにベクター描画する（iPhoneの絵文字変換を避け、くっきり表示）
@@ -165,9 +172,10 @@ function createWallGridGeometry(segments, size) {
 }
 
 /**
- * 仮の形のおじさん1人を作る（丸と四角の組み合わせ）
+ * 仮の形のおじさん1人を作る（組の外側から箱を挟んで持つ姿勢）
+ * side: -1（組の左側に立ち右へ腕を伸ばす） / +1（組の右側に立ち左へ腕を伸ばす）
  */
-function createSimpleThrower(shirtColor) {
+function createSideHolderMan(shirtColor, side) {
   const group = new THREE.Group();
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7caa2, roughness: 0.6 });
@@ -178,44 +186,42 @@ function createSimpleThrower(shirtColor) {
   // 足（2本の四角柱）
   const legGeo = new THREE.BoxGeometry(0.14, 0.24, 0.16);
   const leftLeg = new THREE.Mesh(legGeo, pantsMat);
-  leftLeg.position.set(-0.1, 0.12, 0);
+  leftLeg.position.set(-0.09, 0.12, 0);
   const rightLeg = new THREE.Mesh(legGeo, pantsMat);
-  rightLeg.position.set(0.1, 0.12, 0);
+  rightLeg.position.set(0.09, 0.12, 0);
   group.add(leftLeg, rightLeg);
 
   // 胴体（四角）
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.28), shirtMat);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.28), shirtMat);
   torso.position.set(0, 0.48, 0);
   group.add(torso);
 
   // 頭（丸）
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), skinMat);
-  head.position.set(0, 0.93, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 20, 16), skinMat);
+  head.position.set(0, 0.92, 0);
   group.add(head);
 
-  // 髪の帯（後ろから見たときに分かりやすくする）
+  // 髪の帯
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    new THREE.SphereGeometry(0.205, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
     hairMat
   );
-  hair.position.set(0, 0.95, 0.02);
+  hair.position.set(0, 0.94, 0.02);
   group.add(hair);
 
-  // 腕（容器の方へ前に伸ばして箱を持つ）
-  const armGeo = new THREE.BoxGeometry(0.11, 0.11, 0.36);
-  const leftArm = new THREE.Mesh(armGeo, shirtMat);
-  leftArm.position.set(-0.26, 0.62, -0.2);
-  const rightArm = new THREE.Mesh(armGeo, shirtMat);
-  rightArm.position.set(0.26, 0.62, -0.2);
-  group.add(leftArm, rightArm);
+  // 腕（組の中心方向＝内側へ2本伸ばして箱を横から挟み込む）
+  const inwardDir = -side; // 左の人は +X 方向、右の人は -X 方向
+  const armGeo = new THREE.BoxGeometry(0.34, 0.11, 0.11);
+  const frontArm = new THREE.Mesh(armGeo, shirtMat);
+  frontArm.position.set(inwardDir * 0.24, 0.56, -0.14);
+  const backArm = new THREE.Mesh(armGeo, shirtMat);
+  backArm.position.set(inwardDir * 0.24, 0.56, 0.14);
+  group.add(frontArm, backArm);
 
-  // 持っている箱（向きは容器側・手前側）
-  const heldBoxGeo = new THREE.BoxGeometry(0.68, 0.68, 0.68);
-  const heldBox = new THREE.Mesh(heldBoxGeo);
-  heldBox.position.set(0, 0.68, -0.46);
-  group.add(heldBox);
+  // 少しだけ組の方へ身体を向ける
+  group.rotation.y = side * 0.35;
 
-  group.userData = { heldBox, leftArm, rightArm };
+  group.userData = { shirtMat };
   return group;
 }
 
@@ -224,8 +230,8 @@ export class GlassBoxRenderer3D {
     this.mountEl = mountEl;
     this.scene = new THREE.Scene();
 
-    // 段階1と同じ見下ろし角度・視野角を維持
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    // 段階1と同じ見下ろし角度を保ちつつ、高い飛び込み台と容器の距離差による歪みを抑える視野角
+    this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 140);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -263,11 +269,12 @@ export class GlassBoxRenderer3D {
     // 指定段以上の半透明化（null = なし、2〜6 = その段以上を半透明）
     this.translucentMinLayer = null;
 
-    // おじさん2人の表示状態
+    // おじさん2人＋組の表示状態
     this.targetLeftCol = 2;
     this.visualLeftCol = 2;
-    this.swapAnim = null; // { elapsed, duration }
-    this.throwAnim = null; // 投げ・落下アニメーション状態
+    this.swapAngle = 0; // +PI から 0 へくるっと半回転
+    this.shirtsSwapped = false;
+    this.throwAnim = null;
 
     // 共通ジオメトリ・マテリアル
     this.boxGeometry = new THREE.BoxGeometry(
@@ -292,7 +299,6 @@ export class GlassBoxRenderer3D {
         metalness: id === 'K' ? 0.18 : 0.04,
       });
 
-      // 中を確かめる表示用（上段を半透明にして下を見せる）
       this.translucentBoxMaterials[id] = new THREE.MeshStandardMaterial({
         map: texture,
         transparent: true,
@@ -308,7 +314,6 @@ export class GlassBoxRenderer3D {
         depthWrite: false,
       });
 
-      // 着地影用マテリアル
       this.shadowFillMaterials[id] = new THREE.MeshBasicMaterial({
         color: def.color,
         transparent: true,
@@ -354,70 +359,106 @@ export class GlassBoxRenderer3D {
 
   _setupLights() {
     const hemi = new THREE.HemisphereLight(0xffffff, 0xc7d9e8, 1.05);
-    hemi.position.set(0, 18, 0);
+    hemi.position.set(0, 20, 0);
     this.scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
-    keyLight.position.set(6, 16, 10);
+    keyLight.position.set(6, 18, 12);
     this.scene.add(keyLight);
 
     const fillLight = new THREE.DirectionalLight(0xdbeeff, 0.45);
-    fillLight.position.set(-9, 8, -6);
+    fillLight.position.set(-9, 10, -6);
     this.scene.add(fillLight);
   }
 
   /**
-   * 回転しない固定の地面と手前の飛び込み台
+   * 回転しない固定の地面と、容器の上の縁より高い「飛び込み台」
    */
   _setupStationaryStage() {
+    // 容器の下の床円盤
     const floorDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.2, 5.4, 0.14, 48),
+      new THREE.CylinderGeometry(5.1, 5.3, 0.14, 48),
       new THREE.MeshStandardMaterial({
         color: 0xd9e6f2,
         roughness: 0.78,
         metalness: 0.02,
       })
     );
-    floorDisc.position.set(0, -0.32, 0.2);
+    floorDisc.position.set(0, -0.32, 0);
     this.scene.add(floorDisc);
 
-    // 飛び込み台（手前に固定、6列ぶんの幅）
-    const deckWidth = GRID_SIZE + 0.36;
-    const deckDepth = 1.25;
-    const frontDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(deckWidth, 0.22, deckDepth),
-      new THREE.MeshStandardMaterial({
-        color: 0xc69666,
-        roughness: 0.65,
-        metalness: 0.04,
-      })
-    );
-    frontDeck.position.set(0, -0.11, PLATFORM_Z);
-    this.scene.add(frontDeck);
+    // 高い飛び込み台（容器の縁 y=6.0 より上の y=6.28 に設置）
+    const deckWidth = 7.4; // 両端列でも外側のおじさんが余裕で立てる幅
+    const deckThickness = 0.24;
+    const deckDepth = 1.35;
+    const deckY = PLATFORM_TOP_Y - deckThickness / 2;
 
-    const deckEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(deckWidth, 0.22, deckDepth)),
-      new THREE.LineBasicMaterial({ color: 0x8f663d, transparent: true, opacity: 0.65 })
+    const deckMat = new THREE.MeshStandardMaterial({
+      color: 0xc99a6b,
+      roughness: 0.62,
+      metalness: 0.04,
+    });
+    const divingDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(deckWidth, deckThickness, deckDepth),
+      deckMat
     );
-    deckEdges.position.copy(frontDeck.position);
+    divingDeck.position.set(0, deckY, PLATFORM_Z);
+    this.scene.add(divingDeck);
+
+    // 飛び込み台の縁取り
+    const deckEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(deckWidth, deckThickness, deckDepth)),
+      new THREE.LineBasicMaterial({ color: 0x8a6139, transparent: true, opacity: 0.7 })
+    );
+    deckEdges.position.copy(divingDeck.position);
     this.scene.add(deckEdges);
 
-    // 飛び込み台の上の6列ガイド線（どの列に立っているか分かりやすくする）
+    // 容器側（先端）の滑り止め白い帯（飛び込み台のフチらしさ）
+    const lipStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(deckWidth + 0.02, 0.06, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+    );
+    lipStrip.position.set(0, PLATFORM_TOP_Y - 0.02, PLATFORM_Z - deckDepth / 2 + 0.07);
+    this.scene.add(lipStrip);
+
+    // 飛び込み台の上の6列目盛り線（容器の6列と対応）
     const lanePositions = [];
     for (let i = 0; i <= GRID_SIZE; i++) {
       const x = -HALF_GRID + i;
-      lanePositions.push(x, 0.006, PLATFORM_Z - deckDepth / 2 + 0.08);
-      lanePositions.push(x, 0.006, PLATFORM_Z + deckDepth / 2 - 0.08);
+      lanePositions.push(x, PLATFORM_TOP_Y + 0.006, PLATFORM_Z - deckDepth / 2 + 0.16);
+      lanePositions.push(x, PLATFORM_TOP_Y + 0.006, PLATFORM_Z + deckDepth / 2 - 0.10);
     }
     const laneGeo = new THREE.BufferGeometry();
     laneGeo.setAttribute('position', new THREE.Float32BufferAttribute(lanePositions, 3));
     const laneLines = new THREE.LineSegments(
       laneGeo,
-      new THREE.LineBasicMaterial({ color: 0x7c532c, transparent: true, opacity: 0.32 })
+      new THREE.LineBasicMaterial({ color: 0x7c532c, transparent: true, opacity: 0.34 })
     );
     this.scene.add(laneLines);
 
-    // 狙っている距離（手前から1〜3マス目）を示す床のうっすらハイライト帯
+    // 高さをひと目で伝える下向きの支柱と横バー（画面下側へ伸び、容器とは重ならない）
+    const pillarHeight = PLATFORM_TOP_Y - deckThickness + 0.35;
+    const pillarGeo = new THREE.BoxGeometry(0.24, pillarHeight, 0.24);
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.45,
+      metalness: 0.25,
+    });
+    const pillarY = -0.35 + pillarHeight / 2;
+    for (const sx of [-deckWidth / 2 + 0.35, deckWidth / 2 - 0.35]) {
+      const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+      pillar.position.set(sx, pillarY, PLATFORM_Z + 0.22);
+      this.scene.add(pillar);
+    }
+    // 支柱をつなぐ横バー（高さの段差感を強調）
+    const crossBarGeo = new THREE.BoxGeometry(deckWidth - 0.7, 0.12, 0.12);
+    for (const barY of [PLATFORM_TOP_Y - 1.25, PLATFORM_TOP_Y - 2.65]) {
+      const bar = new THREE.Mesh(crossBarGeo, pillarMat);
+      bar.position.set(0, barY, PLATFORM_Z + 0.22);
+      this.scene.add(bar);
+    }
+
+    // 狙っている距離（手前から1〜3マス目）を示す容器の床ハイライト帯
     this.distanceHighlight = new THREE.Mesh(
       new THREE.PlaneGeometry(GRID_SIZE - 0.06, 0.96),
       new THREE.MeshBasicMaterial({
@@ -550,45 +591,64 @@ export class GlassBoxRenderer3D {
   }
 
   /**
-   * 飛び込み台の上のおじさん2人（仮の形）を配置
+   * 高い飛び込み台の上で、くっついた2個の箱を左右の外側から挟むおじさん2人を配置
    */
   _setupThrowers() {
-    this.throwersGroup = new THREE.Group();
-    this.scene.add(this.throwersGroup);
+    this.pairRig = new THREE.Group();
+    this.scene.add(this.pairRig);
 
-    this.leftThrower = createSimpleThrower(0x2563eb); // 左のおじさん（青シャツ）
-    this.rightThrower = createSimpleThrower(0xea580c); // 右のおじさん（オレンジシャツ）
+    // 2個の箱がくっついた1組
+    this.heldPairGroup = new THREE.Group();
+    const heldGeo = new THREE.BoxGeometry(HELD_BOX_SIZE, HELD_BOX_SIZE, HELD_BOX_SIZE);
 
-    this.throwersGroup.add(this.leftThrower, this.rightThrower);
+    this.leftHeldBox = new THREE.Mesh(heldGeo);
+    this.leftHeldBox.position.set(-HELD_BOX_OFFSET_X, 0.56, -0.05);
+
+    this.rightHeldBox = new THREE.Mesh(heldGeo);
+    this.rightHeldBox.position.set(HELD_BOX_OFFSET_X, 0.56, -0.05);
+
+    this.heldPairGroup.add(this.leftHeldBox, this.rightHeldBox);
+    this.pairRig.add(this.heldPairGroup);
+
+    // 左右の外側から挟むおじさん2人
+    this.leftMan = createSideHolderMan(0x2563eb, -1); // 左側のおじさん
+    this.leftMan.position.set(-MAN_OUTSIDE_OFFSET_X, 0, 0.06);
+
+    this.rightMan = createSideHolderMan(0xea580c, 1); // 右側のおじさん
+    this.rightMan.position.set(MAN_OUTSIDE_OFFSET_X, 0, 0.06);
+
+    this.pairRig.add(this.leftMan, this.rightMan);
     this._applyThrowerPositions();
   }
 
   /**
-   * おじさん2人の位置と持っている箱の色を更新
+   * おじさん2人の位置と持っている箱（1組）の色を更新
    */
   setThrowerState(leftCol, leftType, rightType, targetZ, showHeldBoxes = true) {
     this.targetLeftCol = leftCol;
     this.distanceHighlight.position.z = targetZ - HALF_GRID + 0.5;
 
     if (this.boxMaterials[leftType]) {
-      this.leftThrower.userData.heldBox.material = this.boxMaterials[leftType];
+      this.leftHeldBox.material = this.boxMaterials[leftType];
     }
     if (this.boxMaterials[rightType]) {
-      this.rightThrower.userData.heldBox.material = this.boxMaterials[rightType];
+      this.rightHeldBox.material = this.boxMaterials[rightType];
     }
-    this.leftThrower.userData.heldBox.visible = showHeldBoxes;
-    this.rightThrower.userData.heldBox.visible = showHeldBoxes;
+    this.heldPairGroup.visible = showHeldBoxes;
   }
 
   /**
-   * 2人がくるっと入れ替わるアニメーションを開始
-   * 左右のおじさん本体も入れ替えることで、シャツの色と箱が自然なまま半回転する
+   * 2人と組ごとくるっと180度入れ替わるアニメーションを開始
    */
   triggerSwapAnimation() {
-    const tmp = this.leftThrower;
-    this.leftThrower = this.rightThrower;
-    this.rightThrower = tmp;
-    this.swapAnim = { elapsed: 0, duration: 0.2 };
+    this.shirtsSwapped = !this.shirtsSwapped;
+    const leftShirtHex = this.shirtsSwapped ? 0xea580c : 0x2563eb;
+    const rightShirtHex = this.shirtsSwapped ? 0x2563eb : 0xea580c;
+    this.leftMan.userData.shirtMat.color.setHex(leftShirtHex);
+    this.rightMan.userData.shirtMat.color.setHex(rightShirtHex);
+
+    // すでに新しい左右に更新されたリグを +180度（元の向き）から 0度 へ半回転させる
+    this.swapAngle += Math.PI;
   }
 
   /**
@@ -606,7 +666,6 @@ export class GlassBoxRenderer3D {
       const worldZ = item.z - HALF_GRID + 0.5;
 
       if (item.overflow) {
-        // 6段目まで埋まっている列は赤い警告枠を上に表示
         const warnMesh = new THREE.Mesh(this.boxGeometry, this.overflowFillMaterial);
         warnMesh.position.set(worldX, GRID_SIZE + 0.5, worldZ);
         warnMesh.renderOrder = 4;
@@ -625,19 +684,16 @@ export class GlassBoxRenderer3D {
       const guideMat = this.shadowGuideMaterials[item.type];
       if (!fillMat || !edgeMat) continue;
 
-      // 着地先の半透明キューブ
       const ghostMesh = new THREE.Mesh(this.boxGeometry, fillMat);
       ghostMesh.position.set(worldX, worldY, worldZ);
       ghostMesh.renderOrder = 4;
       this.shadowGroup.add(ghostMesh);
 
-      // くっきりした輪郭線
       const ghostEdges = new THREE.LineSegments(this.boxEdgeGeometry, edgeMat);
       ghostEdges.position.copy(ghostMesh.position);
       ghostEdges.renderOrder = 4;
       this.shadowGroup.add(ghostEdges);
 
-      // 容器上端から着地先までの細い落下ガイド線
       const topY = GRID_SIZE + 0.05;
       const bottomY = worldY + BOX_VISUAL_SIZE / 2;
       if (topY > bottomY + 0.05) {
@@ -653,31 +709,32 @@ export class GlassBoxRenderer3D {
   }
 
   /**
-   * 2個の箱を同時に投げ入れ、それぞれ独立して真下に落ちるアニメーション
+   * 高い飛び込み台から容器の中へ投げ下ろし、2個の箱がそれぞれ真下に落ちるアニメーション
    */
   animateThrowAndFall(preview, onComplete) {
-    // すでにアニメーション中なら即完了扱いにはせず無視
     if (this.throwAnim) return;
 
     while (this.flyingGroup.children.length > 0) {
       this.flyingGroup.remove(this.flyingGroup.children[0]);
     }
 
-    // 手持ち箱と影を一時的に隠す
-    this.leftThrower.userData.heldBox.visible = false;
-    this.rightThrower.userData.heldBox.visible = false;
+    this.heldPairGroup.visible = false;
     this.shadowGroup.visible = false;
 
-    const createFlyingEntry = (placement, startX) => {
+    const midX = this.visualLeftCol - HALF_GRID + 1.0;
+    const startY = PLATFORM_TOP_Y + 0.56;
+    const startZ = PLATFORM_Z - 0.05;
+
+    const createFlyingEntry = (placement, startOffsetX) => {
       const mesh = new THREE.Mesh(this.boxGeometry, this.boxMaterials[placement.type]);
-      const startPos = new THREE.Vector3(startX, 0.72, PLATFORM_Z - 0.45);
+      const startPos = new THREE.Vector3(midX + startOffsetX, startY, startZ);
       const targetX = placement.x - HALF_GRID + 0.5;
       const targetZ = placement.z - HALF_GRID + 0.5;
-      const entryY = GRID_SIZE + 0.45;
+      const entryY = GRID_SIZE + 0.15;
       const landY = placement.y + 0.5;
 
       mesh.position.copy(startPos);
-      mesh.scale.setScalar(0.75);
+      mesh.scale.setScalar(HELD_BOX_SIZE / BOX_VISUAL_SIZE);
       mesh.renderOrder = 5;
       this.flyingGroup.add(mesh);
 
@@ -688,20 +745,17 @@ export class GlassBoxRenderer3D {
         targetZ,
         entryY,
         landY,
-        phase: 'arc', // 'arc' -> 'fall' -> 'landed'
-        fallVel: 2.2,
+        phase: 'toss', // 'toss'（台から容器の上へ投げ下ろし）-> 'fall'（真下に落下）-> 'landed'
+        fallVel: 3.4,
       };
     };
 
-    const leftStartX = this.visualLeftCol - HALF_GRID + 0.5;
-    const rightStartX = this.visualLeftCol + 1 - HALF_GRID + 0.5;
-
     this.throwAnim = {
       elapsed: 0,
-      arcDuration: 0.24,
+      tossDuration: 0.25,
       entries: [
-        createFlyingEntry(preview.left, leftStartX),
-        createFlyingEntry(preview.right, rightStartX),
+        createFlyingEntry(preview.left, -HELD_BOX_OFFSET_X),
+        createFlyingEntry(preview.right, HELD_BOX_OFFSET_X),
       ],
       onComplete,
     };
@@ -723,7 +777,7 @@ export class GlassBoxRenderer3D {
     }
 
     for (let y = 0; y < GRID_SIZE; y++) {
-      const layerNumber = y + 1; // 1段目〜6段目
+      const layerNumber = y + 1;
       const isTranslucent =
         this.translucentMinLayer !== null && layerNumber >= this.translucentMinLayer;
 
@@ -760,9 +814,6 @@ export class GlassBoxRenderer3D {
     }
   }
 
-  /**
-   * 論理盤面を時計回りに90度回転した直後に呼び出し、見た目を滑らかに回転させる
-   */
   triggerClockwiseRotationAnimation() {
     this.rotationStepCount = (this.rotationStepCount + 1) % 4;
     this._updateOrientationTabTransform();
@@ -779,28 +830,15 @@ export class GlassBoxRenderer3D {
   }
 
   _applyThrowerPositions() {
-    const leftX = this.visualLeftCol - HALF_GRID + 0.5;
-    const rightX = this.visualLeftCol + 1 - HALF_GRID + 0.5;
-    const midX = (leftX + rightX) / 2;
-
-    if (this.swapAnim) {
-      // くるっと180度入れ替わる軌道（アニメーション終了時に新しい左右へ収まる）
-      const t = Math.min(this.swapAnim.elapsed / this.swapAnim.duration, 1);
-      // t: 0 -> 1 で、前の位置（逆側）から新しい位置へ半円を描いて移動
-      const angle = (1 - t) * Math.PI;
-      const offsetX = Math.cos(angle) * 0.5;
-      const offsetZ = Math.sin(angle) * 0.42;
-
-      this.leftThrower.position.set(midX - offsetX, 0, PLATFORM_Z - offsetZ);
-      this.rightThrower.position.set(midX + offsetX, 0, PLATFORM_Z + offsetZ);
-    } else {
-      this.leftThrower.position.set(leftX, 0, PLATFORM_Z);
-      this.rightThrower.position.set(rightX, 0, PLATFORM_Z);
-    }
+    // 組の中心は leftCol と rightCol のちょうど中央（x = visualLeftCol - 2.0）
+    const midX = this.visualLeftCol - HALF_GRID + 1.0;
+    this.pairRig.position.set(midX, PLATFORM_TOP_Y, PLATFORM_Z);
+    this.pairRig.rotation.y = this.swapAngle;
   }
 
   /**
-   * 画面サイズに合わせてカメラ位置を自動調整（容器＋飛び込み台＋おじさんが収まる）
+   * 見下ろす視点の角度は段階1のまま維持し、
+   * 高い飛び込み台＋おじさん2人とガラス容器が重ならず全体が収まるカメラ距離を計算
    */
   resize() {
     const width = Math.max(this.mountEl.clientWidth, 1);
@@ -815,17 +853,21 @@ export class GlassBoxRenderer3D {
     const tanHalfV = Math.tan(vFovRad / 2);
     const tanHalfH = tanHalfV * aspect;
 
-    // 回転中の対角幅と、手前の飛び込み台＋おじさんまで余裕をもって収める
-    const requiredHalfWidth = 4.95;
-    const requiredHalfHeight = 5.75;
-
-    const distForW = requiredHalfWidth / tanHalfH;
-    const distForH = requiredHalfHeight / tanHalfV;
-    const distance = Math.max(distForW, distForH);
-
-    // 段階1と同じ見下ろし角度を保ちつつ、飛び込み台側も含めて中央に収める
-    const target = new THREE.Vector3(0, 2.35, 0.85);
+    // 手前の高い飛び込み台（幅7.4、カメラに近い位置）が左右に収まり、
+    // 同時に奥の容器上端〜飛び込み台まで縦にも余裕をもって収まる距離を計算
+    const target = new THREE.Vector3(0, 2.7, 1.9);
     const viewDir = new THREE.Vector3(0, 0.72, 0.694).normalize();
+
+    // 飛び込み台は注視点よりカメラ側に約 8.1 近いので、その深さでの横幅が収まる距離
+    const deckNearOffset = 8.1;
+    const distForDeckWidth = 3.95 / tanHalfH + deckNearOffset;
+    // 容器の回転対角幅(±4.9)が注視点付近の深さで収まる距離
+    const distForContainerWidth = 4.9 / tanHalfH;
+    // 縦方向：容器の上端〜飛び込み台と支柱までが収まる距離
+    const distForHeight = 6.9 / tanHalfV;
+
+    const distance = Math.max(distForDeckWidth, distForContainerWidth, distForHeight);
+
     this.camera.position.copy(target).addScaledVector(viewDir, distance);
     this.camera.lookAt(target);
   }
@@ -834,20 +876,22 @@ export class GlassBoxRenderer3D {
     if (!this.throwAnim) return;
 
     this.throwAnim.elapsed += dt;
-    const { elapsed, arcDuration, entries } = this.throwAnim;
+    const { elapsed, tossDuration, entries } = this.throwAnim;
     const gravity = 46;
     let allLanded = true;
 
     for (const entry of entries) {
-      if (entry.phase === 'arc') {
-        const t = Math.min(elapsed / arcDuration, 1);
+      if (entry.phase === 'toss') {
+        const t = Math.min(elapsed / tossDuration, 1);
         const x = THREE.MathUtils.lerp(entry.startPos.x, entry.targetX, t);
         const z = THREE.MathUtils.lerp(entry.startPos.z, entry.targetZ, t);
-        // 放物線（ガラス容器の上縁 y=6 を余裕で越える高さ）
+        // 高い飛び込み台(y=6.84)から軽く山なりに放って容器の口(y=6.15)へ投げ下ろす
         const linearY = THREE.MathUtils.lerp(entry.startPos.y, entry.entryY, t);
-        const arcLift = Math.sin(t * Math.PI) * 2.4;
-        entry.mesh.position.set(x, linearY + arcLift, z);
-        entry.mesh.scale.setScalar(THREE.MathUtils.lerp(0.75, 1.0, t));
+        const gentleLift = Math.sin(t * Math.PI) * 0.85;
+        entry.mesh.position.set(x, linearY + gentleLift, z);
+        entry.mesh.scale.setScalar(
+          THREE.MathUtils.lerp(HELD_BOX_SIZE / BOX_VISUAL_SIZE, 1.0, t)
+        );
 
         if (t >= 1) {
           entry.phase = 'fall';
@@ -895,7 +939,7 @@ export class GlassBoxRenderer3D {
       this.containerGroup.rotation.y = 0;
     }
 
-    // おじさんの横移動イージング
+    // おじさん＋組の横移動イージング
     if (Math.abs(this.targetLeftCol - this.visualLeftCol) > 0.002) {
       const moveFactor = 1 - Math.exp(-20 * dt);
       this.visualLeftCol += (this.targetLeftCol - this.visualLeftCol) * moveFactor;
@@ -903,16 +947,18 @@ export class GlassBoxRenderer3D {
       this.visualLeftCol = this.targetLeftCol;
     }
 
-    // 入れ替えアニメーション
-    if (this.swapAnim) {
-      this.swapAnim.elapsed += dt;
-      if (this.swapAnim.elapsed >= this.swapAnim.duration) {
-        this.swapAnim = null;
+    // 入れ替えの180度回転イージング
+    if (Math.abs(this.swapAngle) > 0.002) {
+      const swapFactor = 1 - Math.exp(-18 * dt);
+      this.swapAngle *= 1 - swapFactor;
+      if (Math.abs(this.swapAngle) < 0.003) {
+        this.swapAngle = 0;
       }
+    } else {
+      this.swapAngle = 0;
     }
-    this._applyThrowerPositions();
 
-    // 投げる・落下アニメーション
+    this._applyThrowerPositions();
     this._updateThrowAnimation(dt);
 
     this.renderer.render(this.scene, this.camera);
