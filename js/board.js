@@ -1,7 +1,7 @@
-// 盤面の状態と判定・回転の純粋な処理（Three.js不使用）
+// 盤面の状態と判定・回転・落下の純粋な処理（Three.js不使用）
 // 座標系:
 //   x: 0(左) 〜 5(右)
-//   y: 0(一番下の段) 〜 5(一番上の段)
+//   y: 0(一番下の段=1段目) 〜 5(一番上の段=6段目)
 //   z: 0(一番奥) 〜 5(一番手前)
 
 import { GRID_SIZE } from './config.js';
@@ -63,6 +63,13 @@ export function getBox(grid, x, y, z) {
 }
 
 /**
+ * 左のおじさんの列番号を 0〜4（1〜5列目）に収める
+ */
+export function clampLeftColumn(col) {
+  return Math.max(0, Math.min(GRID_SIZE - 2, col));
+}
+
+/**
  * 容器を上から見て時計回りに90度回転させた新しい盤面を返す
  * 変換式: (x, z) -> (x' = GRID_SIZE - 1 - z, z' = x)
  *   奥左(0,0) -> 奥右(5,0) -> 手前右(5,5) -> 手前左(0,5) -> 奥左(0,0)
@@ -85,56 +92,72 @@ export function rotateGridClockwise(grid) {
 }
 
 /**
- * 正面図用のデータを作る（手前 z=5 から奥 z=0 へ見て、最初に見える箱）
- * 戻り値: cells[y][x] = { type, z } | null
+ * 指定した (x, z) に上から箱を1個落としたときの着地段 (0〜6) を返す
+ * 6 を返した場合は、すでに6段目まで埋まっていてはみ出す状態
  */
-export function getFrontView(grid) {
-  const cells = [];
-  for (let y = 0; y < GRID_SIZE; y++) {
-    const row = [];
-    for (let x = 0; x < GRID_SIZE; x++) {
-      let visible = null;
-      for (let z = GRID_SIZE - 1; z >= 0; z--) {
-        const type = grid[y][z][x];
-        if (type !== null) {
-          visible = { type, z };
-          break;
-        }
-      }
-      row.push(visible);
+export function getLandingY(grid, x, z) {
+  for (let y = GRID_SIZE - 1; y >= 0; y--) {
+    if (grid[y][z][x] !== null) {
+      return y + 1;
     }
-    cells.push(row);
   }
-  return cells;
+  return 0;
 }
 
 /**
- * 正面から見た各列（x=0..5）の最大の高さ（0〜6）を返す
+ * 今の位置と距離で2個の箱を投げたときの着地先を計算する（影の表示と落下用）
  */
-export function getColumnHeights(grid) {
-  const heights = new Array(GRID_SIZE).fill(0);
-  for (let x = 0; x < GRID_SIZE; x++) {
-    let maxHeight = 0;
-    for (let y = GRID_SIZE - 1; y >= 0; y--) {
-      let hasBoxInLayer = false;
-      for (let z = 0; z < GRID_SIZE; z++) {
-        if (grid[y][z][x] !== null) {
-          hasBoxInLayer = true;
-          break;
-        }
-      }
-      if (hasBoxInLayer) {
-        maxHeight = y + 1;
-        break;
-      }
-    }
-    heights[x] = maxHeight;
-  }
-  return heights;
+export function previewPairLanding(grid, leftCol, targetZ, leftType, rightType) {
+  const safeLeftCol = clampLeftColumn(leftCol);
+  const rightCol = safeLeftCol + 1;
+
+  const leftY = getLandingY(grid, safeLeftCol, targetZ);
+  const rightY = getLandingY(grid, rightCol, targetZ);
+
+  const left = {
+    x: safeLeftCol,
+    y: leftY,
+    z: targetZ,
+    type: leftType,
+    overflow: leftY >= GRID_SIZE,
+  };
+  const right = {
+    x: rightCol,
+    y: rightY,
+    z: targetZ,
+    type: rightType,
+    overflow: rightY >= GRID_SIZE,
+  };
+
+  return {
+    left,
+    right,
+    hasOverflow: left.overflow || right.overflow,
+  };
 }
 
 /**
- * 段階1の動作確認用テスト配置（全5色＋黒、宙に浮く箱なし、非対称）
+ * 2個の箱を投げ入れて着地させた新しい盤面を返す
+ * はみ出す場合は元の盤面のコピーを返し hasOverflow: true で知らせる
+ */
+export function dropPair(grid, leftCol, targetZ, leftType, rightType) {
+  const preview = previewPairLanding(grid, leftCol, targetZ, leftType, rightType);
+  const next = cloneGrid(grid);
+
+  if (!preview.hasOverflow) {
+    setBox(next, preview.left.x, preview.left.y, preview.left.z, preview.left.type);
+    setBox(next, preview.right.x, preview.right.y, preview.right.z, preview.right.type);
+  }
+
+  return {
+    grid: next,
+    placements: [preview.left, preview.right],
+    hasOverflow: preview.hasOverflow,
+  };
+}
+
+/**
+ * 動作確認用の初期テスト配置（全5色＋黒、宙に浮く箱なし、非対称）
  */
 export function createStage1TestGrid() {
   const grid = createEmptyGrid();
@@ -171,3 +194,5 @@ export function createStage1TestGrid() {
 
   return grid;
 }
+
+export const createInitialTestGrid = createStage1TestGrid;

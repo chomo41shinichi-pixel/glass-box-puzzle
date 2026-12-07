@@ -1,7 +1,13 @@
-// 段階1のエントリーポイント：3D表示・正面図・⇄回転ボタンを連動させる
-import { createStage1TestGrid, rotateGridClockwise } from './board.js';
+// 段階2のエントリーポイント：おじさんの操作・影・投げる・落下・回転・段の半透明化を連動
+import { GRID_SIZE, STAGE2_TEST_PAIRS } from './config.js';
+import {
+  clampLeftColumn,
+  createInitialTestGrid,
+  dropPair,
+  previewPairLanding,
+  rotateGridClockwise,
+} from './board.js';
 import { GlassBoxRenderer3D } from './renderer3d.js';
-import { FrontView } from './frontView.js';
 
 function preventUnwantedSafariGestures() {
   // ピンチズーム防止（iOS Safari）
@@ -41,13 +47,26 @@ function init() {
   preventUnwantedSafariGestures();
 
   const sceneMount = document.getElementById('scene-container');
-  const frontGridEl = document.getElementById('front-view-grid');
-  const frontHeightsEl = document.getElementById('front-view-heights');
-  const rotateBtn = document.getElementById('btn-rotate');
   const fallbackEl = document.getElementById('webgl-fallback');
+  const toastEl = document.getElementById('status-toast');
 
-  let grid = createStage1TestGrid();
-  const frontView = new FrontView(frontGridEl, frontHeightsEl);
+  const layerButtons = Array.from(document.querySelectorAll('.layer-btn'));
+  const distButtons = Array.from(document.querySelectorAll('.dist-btn'));
+  const leftBtn = document.getElementById('btn-left');
+  const rightBtn = document.getElementById('btn-right');
+  const swapBtn = document.getElementById('btn-swap');
+  const rotateBtn = document.getElementById('btn-rotate');
+  const throwBtn = document.getElementById('btn-throw');
+
+  // ゲーム状態（段階2）
+  let grid = createInitialTestGrid();
+  let leftCol = 2; // 0〜4（1〜5列目、最初は中央の3・4列目）
+  let targetZ = 5; // 5=近(1マス目), 4=中(2マス目), 3=遠(3マス目)
+  let pairIndex = 0;
+  let currentPair = [...STAGE2_TEST_PAIRS[pairIndex]];
+  let translucentMinLayer = null;
+  let isThrowing = false;
+  let toastTimer = null;
 
   let renderer3d = null;
   try {
@@ -60,20 +79,162 @@ function init() {
     }
   }
 
-  frontView.render(grid);
+  function showToast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.hidden = true;
+    }, 1800);
+  }
 
-  const handleRotate = () => {
+  function syncUiAndPreview() {
+    const preview = previewPairLanding(
+      grid,
+      leftCol,
+      targetZ,
+      currentPair[0],
+      currentPair[1]
+    );
+
+    if (renderer3d) {
+      renderer3d.setThrowerState(
+        leftCol,
+        currentPair[0],
+        currentPair[1],
+        targetZ,
+        !isThrowing
+      );
+      renderer3d.renderLandingShadows(preview, !isThrowing);
+    }
+
+    // ボタン状態の更新
+    leftBtn.disabled = isThrowing || leftCol <= 0;
+    rightBtn.disabled = isThrowing || leftCol >= GRID_SIZE - 2;
+    swapBtn.disabled = isThrowing;
+    rotateBtn.disabled = isThrowing;
+    throwBtn.disabled = isThrowing;
+
+    for (const btn of distButtons) {
+      const z = Number(btn.dataset.z);
+      btn.classList.toggle('is-active', z === targetZ);
+      btn.disabled = isThrowing;
+    }
+
+    for (const btn of layerButtons) {
+      const val = btn.dataset.minLayer === '' ? null : Number(btn.dataset.minLayer);
+      btn.classList.toggle('is-active', val === translucentMinLayer);
+    }
+  }
+
+  // 横移動（← / →）
+  leftBtn.addEventListener('click', () => {
+    if (isThrowing) return;
+    leftCol = clampLeftColumn(leftCol - 1);
+    syncUiAndPreview();
+  });
+
+  rightBtn.addEventListener('click', () => {
+    if (isThrowing) return;
+    leftCol = clampLeftColumn(leftCol + 1);
+    syncUiAndPreview();
+  });
+
+  // 投げる距離（近・中・遠）
+  for (const btn of distButtons) {
+    btn.addEventListener('click', () => {
+      if (isThrowing) return;
+      targetZ = Number(btn.dataset.z);
+      syncUiAndPreview();
+    });
+  }
+
+  // 入れ替え（2人の左右をくるっと入れ替え）
+  swapBtn.addEventListener('click', () => {
+    if (isThrowing) return;
+    currentPair = [currentPair[1], currentPair[0]];
+    if (renderer3d) {
+      renderer3d.triggerSwapAnimation();
+    }
+    syncUiAndPreview();
+  });
+
+  // 容器の90度回転（⇄）
+  rotateBtn.addEventListener('click', () => {
+    if (isThrowing) return;
     grid = rotateGridClockwise(grid);
     if (renderer3d) {
       renderer3d.renderGrid(grid);
       renderer3d.triggerClockwiseRotationAnimation();
     }
-    frontView.render(grid);
-  };
+    syncUiAndPreview();
+  });
 
-  rotateBtn.addEventListener('click', handleRotate);
+  // 中を確かめる表示（指定段以上を半透明）
+  for (const btn of layerButtons) {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.minLayer === '' ? null : Number(btn.dataset.minLayer);
+      translucentMinLayer = val;
+      if (renderer3d) {
+        renderer3d.setTranslucentMinLayer(translucentMinLayer);
+        renderer3d.renderGrid(grid);
+      }
+      syncUiAndPreview();
+    });
+  }
 
-  // 画面リサイズ・回転時のカメラ調整
+  // 投げる・落下
+  throwBtn.addEventListener('click', () => {
+    if (isThrowing) return;
+
+    const preview = previewPairLanding(
+      grid,
+      leftCol,
+      targetZ,
+      currentPair[0],
+      currentPair[1]
+    );
+
+    if (preview.hasOverflow) {
+      showToast('6段より上には置けません（場所か回転を変えてください）');
+      return;
+    }
+
+    isThrowing = true;
+    syncUiAndPreview();
+
+    const commitDrop = () => {
+      const dropped = dropPair(
+        grid,
+        leftCol,
+        targetZ,
+        currentPair[0],
+        currentPair[1]
+      );
+      grid = dropped.grid;
+
+      pairIndex = (pairIndex + 1) % STAGE2_TEST_PAIRS.length;
+      currentPair = [...STAGE2_TEST_PAIRS[pairIndex]];
+      isThrowing = false;
+
+      if (renderer3d) {
+        renderer3d.renderGrid(grid);
+      }
+      syncUiAndPreview();
+    };
+
+    if (renderer3d) {
+      renderer3d.animateThrowAndFall(preview, commitDrop);
+    } else {
+      commitDrop();
+    }
+  });
+
+  // 初期表示の反映
+  syncUiAndPreview();
+
+  // リサイズ対応
   const handleResize = () => {
     if (renderer3d) {
       renderer3d.resize();

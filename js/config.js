@@ -53,3 +53,32 @@ export const BOX_TYPES = {
     symbolColor: '#E2E8F0',
   },
 };
+
+// 投げる距離（z=5 が一番手前、z=3 が手前から3マス目）
+export const THROW_DISTANCES = [
+  { key: 'near', label: '近', z: 5 },
+  { key: 'mid', label: '中', z: 4 },
+  { key: 'far', label: '遠', z: 3 },
+];
+
+// 中を確かめる表示：選んだ段以上を半透明にする（1始まり、nullは透かしなし）
+export const TRANSLUCENT_OPTIONS = [
+  { minLayer: null, label: 'なし' },
+  { minLayer: 6, label: '6段目' },
+  { minLayer: 5, label: '5段以上' },
+  { minLayer: 4, label: '4段以上' },
+  { minLayer: 3, label: '3段以上' },
+  { minLayer: 2, label: '2段以上' },
+];
+
+// 段階2の動作確認用に順番に出てくる箱の組
+export const STAGE2_TEST_PAIRS = [
+  ['R', 'G'],
+  ['B', 'Y'],
+  ['P', 'R'],
+  ['G', 'B'],
+  ['Y', 'P'],
+  ['R', 'B'],
+  ['G', 'Y'],
+  ['P', 'G'],
+];

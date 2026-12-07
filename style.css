@@ -1,4 +1,4 @@
-/* ガラス箱パズル 段階1スタイル（iPhone縦向き・片手操作向け） */
+/* ガラス箱パズル 段階2スタイル（iPhone縦向き・片手操作向け） */
 
 *,
 *::before,
@@ -35,7 +35,72 @@ body {
   margin: 0 auto;
 }
 
-/* 上部：3Dメイン画面 */
+/* 上部：タイトル＋半透明にする段を選ぶバー */
+.top-bar {
+  flex: 0 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(148, 184, 214, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 10;
+}
+
+.top-bar-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #1e3a5f;
+}
+
+.layer-bar-caption {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4b6b8a;
+}
+
+.layer-cut-bar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.layer-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  border: 1px solid #b6cde2;
+  background: #ffffff;
+  color: #2c4a6b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 8px 2px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.layer-btn.is-active {
+  background: #1d4ed8;
+  border-color: #1e40af;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
+}
+
+/* 中央（大きく）：3Dメイン画面 */
 .stage-area {
   position: relative;
   flex: 1 1 auto;
@@ -57,110 +122,28 @@ body {
   touch-action: none;
 }
 
-/* 左上：タイトル（控えめに表示） */
-.stage-header {
+/* お知らせトースト（列がいっぱいのとき等） */
+.status-toast {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  left: 14px;
-  z-index: 10;
-  pointer-events: none;
-}
-
-.app-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #1e3a5f;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  padding: 6px 12px;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  padding: 8px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 184, 214, 0.45);
-  box-shadow: 0 2px 8px rgba(30, 58, 95, 0.08);
-}
-
-/* 右上隅：正面図 */
-.front-view-card {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
-  right: 12px;
-  z-index: 10;
-  width: 132px;
-  padding: 7px 8px 6px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(100, 148, 188, 0.35);
-  box-shadow: 0 4px 14px rgba(30, 58, 95, 0.12);
+  background: rgba(15, 23, 42, 0.86);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
   pointer-events: none;
+  z-index: 15;
 }
 
-.front-view-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-  color: #33506e;
-  margin-bottom: 5px;
-  letter-spacing: 0.06em;
-}
-
-.front-view-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 2px;
-  background: #d7e5f2;
-  padding: 2px;
-  border-radius: 6px;
-  border: 1px solid #9ab8d4;
-}
-
-.front-cell {
-  aspect-ratio: 1 / 1;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(148, 184, 214, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.front-cell.is-filled {
-  border-width: 1.5px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-
-.front-cell.is-filled.is-far {
-  filter: brightness(0.92);
-}
-
-.front-cell-symbol {
-  width: 82%;
-  height: 82%;
-  display: block;
-}
-
-.front-view-heights {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 2px;
-  padding: 3px 2px 0;
-}
-
-.front-height-num {
-  text-align: center;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.1;
-  color: #1e3a5f;
-}
-
-.front-height-num.is-empty {
-  color: #94a3b8;
-  font-weight: 500;
+.status-toast[hidden] {
+  display: none;
 }
 
 /* WebGLエラー時のメッセージ */
@@ -182,51 +165,162 @@ body {
   display: none;
 }
 
-/* 下部：操作エリア */
+/* 下部：片手操作ボタン */
 .controls-area {
   flex: 0 0 auto;
-  padding: 14px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
-  background: rgba(255, 255, 255, 0.88);
+  padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(148, 184, 214, 0.45);
+  border-top: 1px solid rgba(148, 184, 214, 0.48);
   display: flex;
-  justify-content: center;
-  align-items: center;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.rotate-button {
+.controls-row {
+  display: grid;
+  gap: 8px;
+}
+
+.controls-row-sub {
+  grid-template-columns: 1.55fr 1fr 0.95fr;
+  align-items: stretch;
+}
+
+.controls-row-main {
+  grid-template-columns: 1fr 1.65fr 1fr;
+  align-items: stretch;
+}
+
+/* 距離（近・中・遠） */
+.distance-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #e2edf7;
+  padding: 3px;
+  border-radius: 13px;
+  border: 1px solid #bfd4e8;
+  gap: 3px;
+}
+
+.dist-btn {
   appearance: none;
   -webkit-appearance: none;
   touch-action: manipulation;
-  width: 100%;
-  max-width: 280px;
-  min-height: 58px;
   border: none;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-  color: #ffffff;
-  font-size: 18px;
+  background: transparent;
+  color: #355272;
+  font-size: 15px;
   font-weight: 700;
+  min-height: 42px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dist-btn.is-active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 2px 5px rgba(30, 58, 95, 0.14);
+}
+
+/* 入れ替え・回転ボタン */
+.action-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  min-height: 48px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  cursor: pointer;
-  box-shadow: 0 4px 0 #1d4ed8, 0 8px 18px rgba(37, 99, 235, 0.28);
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  gap: 4px;
+  transition: transform 0.07s ease, box-shadow 0.07s ease, opacity 0.12s ease;
 }
 
-.rotate-button:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #1d4ed8, 0 3px 8px rgba(37, 99, 235, 0.22);
+.swap-btn {
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #1e293b;
+  box-shadow: 0 3px 0 #cbd5e1;
+}
+
+.swap-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #cbd5e1;
+}
+
+.rotate-btn {
+  border: 1px solid #1d4ed8;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 0 #1e40af;
+}
+
+.rotate-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1e40af;
 }
 
 .rotate-icon {
-  font-size: 24px;
+  font-size: 18px;
   line-height: 1;
 }
 
-.rotate-label {
-  letter-spacing: 0.04em;
+.rotate-text {
+  font-size: 13px;
+}
+
+/* 左右移動ボタン */
+.move-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  min-height: 54px;
+  border: 1px solid #b6cde2;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #ffffff 0%, #eaf2fa 100%);
+  color: #1e3a5f;
+  font-size: 24px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #b6cde2;
+  transition: transform 0.07s ease, box-shadow 0.07s ease, opacity 0.12s ease;
+}
+
+.move-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #b6cde2;
+}
+
+/* 投げるボタン（メイン） */
+.throw-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  min-height: 54px;
+  border: none;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #c2410c, 0 8px 16px rgba(234, 88, 12, 0.26);
+  transition: transform 0.07s ease, box-shadow 0.07s ease, opacity 0.12s ease;
+}
+
+.throw-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #c2410c, 0 3px 8px rgba(234, 88, 12, 0.2);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
