@@ -61,11 +61,12 @@ function init() {
   // ゲーム状態（段階2）
   let grid = createInitialTestGrid();
   let leftCol = 2; // 0〜4（1〜5列目、最初は中央の3・4列目）
-  let targetZ = 5; // 5=近(1マス目), 4=中(2マス目), 3=遠(3マス目)
+  let targetZ = 0; // 0=近(奥から1マス目), 1=中(2マス目), 2=遠(3マス目)
   let pairIndex = 0;
   let currentPair = [...STAGE2_TEST_PAIRS[pairIndex]];
   let translucentMinLayer = null;
   let isThrowing = false;
+  let isCarryingIn = false;
   let toastTimer = null;
 
   let renderer3d = null;
@@ -90,6 +91,7 @@ function init() {
   }
 
   function syncUiAndPreview() {
+    const busy = isThrowing || isCarryingIn;
     const preview = previewPairLanding(
       grid,
       leftCol,
@@ -106,20 +108,20 @@ function init() {
         targetZ,
         !isThrowing
       );
-      renderer3d.renderLandingShadows(preview, !isThrowing);
+      renderer3d.renderLandingShadows(preview, !busy);
     }
 
     // ボタン状態の更新
-    leftBtn.disabled = isThrowing || leftCol <= 0;
-    rightBtn.disabled = isThrowing || leftCol >= GRID_SIZE - 2;
-    swapBtn.disabled = isThrowing;
-    rotateBtn.disabled = isThrowing;
-    throwBtn.disabled = isThrowing;
+    leftBtn.disabled = busy || leftCol <= 0;
+    rightBtn.disabled = busy || leftCol >= GRID_SIZE - 2;
+    swapBtn.disabled = busy;
+    rotateBtn.disabled = busy;
+    throwBtn.disabled = busy;
 
     for (const btn of distButtons) {
       const z = Number(btn.dataset.z);
       btn.classList.toggle('is-active', z === targetZ);
-      btn.disabled = isThrowing;
+      btn.disabled = busy;
     }
 
     for (const btn of layerButtons) {
@@ -128,31 +130,45 @@ function init() {
     }
   }
 
+  function startCarryInNextPair() {
+    if (!renderer3d) {
+      isCarryingIn = false;
+      syncUiAndPreview();
+      return;
+    }
+    isCarryingIn = true;
+    syncUiAndPreview();
+    renderer3d.triggerCarryIn(() => {
+      isCarryingIn = false;
+      syncUiAndPreview();
+    });
+  }
+
   // 横移動（← / →）
   leftBtn.addEventListener('click', () => {
-    if (isThrowing) return;
+    if (isThrowing || isCarryingIn) return;
     leftCol = clampLeftColumn(leftCol - 1);
     syncUiAndPreview();
   });
 
   rightBtn.addEventListener('click', () => {
-    if (isThrowing) return;
+    if (isThrowing || isCarryingIn) return;
     leftCol = clampLeftColumn(leftCol + 1);
     syncUiAndPreview();
   });
 
-  // 投げる距離（近・中・遠）
+  // 投げる距離（近・中・遠：奥の縁から1〜3マス目）
   for (const btn of distButtons) {
     btn.addEventListener('click', () => {
-      if (isThrowing) return;
+      if (isThrowing || isCarryingIn) return;
       targetZ = Number(btn.dataset.z);
       syncUiAndPreview();
     });
   }
 
-  // 入れ替え（2人の左右をくるっと入れ替え）
+  // 入れ替え（2人と組ごとくるっと入れ替え）
   swapBtn.addEventListener('click', () => {
-    if (isThrowing) return;
+    if (isThrowing || isCarryingIn) return;
     currentPair = [currentPair[1], currentPair[0]];
     if (renderer3d) {
       renderer3d.triggerSwapAnimation();
@@ -162,7 +178,7 @@ function init() {
 
   // 容器の90度回転（⇄）
   rotateBtn.addEventListener('click', () => {
-    if (isThrowing) return;
+    if (isThrowing || isCarryingIn) return;
     grid = rotateGridClockwise(grid);
     if (renderer3d) {
       renderer3d.renderGrid(grid);
@@ -186,7 +202,7 @@ function init() {
 
   // 投げる・落下
   throwBtn.addEventListener('click', () => {
-    if (isThrowing) return;
+    if (isThrowing || isCarryingIn) return;
 
     const preview = previewPairLanding(
       grid,
@@ -221,7 +237,7 @@ function init() {
       if (renderer3d) {
         renderer3d.renderGrid(grid);
       }
-      syncUiAndPreview();
+      startCarryInNextPair();
     };
 
     if (renderer3d) {
@@ -231,8 +247,8 @@ function init() {
     }
   });
 
-  // 初期表示の反映
-  syncUiAndPreview();
+  // 最初の組も画面の右外から運んで来る
+  startCarryInNextPair();
 
   // リサイズ対応
   const handleResize = () => {

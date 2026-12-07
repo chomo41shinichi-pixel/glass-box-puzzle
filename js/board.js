@@ -63,7 +63,7 @@ export function getBox(grid, x, y, z) {
 }
 
 /**
- * 左のおじさんの列番号を 0〜4（1〜5列目）に収める
+ * 左の箱の列番号を 0〜4（1〜5列目）に収める（右の箱はその隣の +1）
  */
 export function clampLeftColumn(col) {
   return Math.max(0, Math.min(GRID_SIZE - 2, col));
@@ -105,7 +105,8 @@ export function getLandingY(grid, x, z) {
 }
 
 /**
- * 今の位置と距離で2個の箱を投げたときの着地先を計算する（影の表示と落下用）
+ * 今の位置（左の箱の列 leftCol）と距離（奥の縁からの行 targetZ: 0〜2）で
+ * 2個の箱を投げたときの着地先を計算する（影の表示と落下用）
  */
 export function previewPairLanding(grid, leftCol, targetZ, leftType, rightType) {
   const safeLeftCol = clampLeftColumn(leftCol);
