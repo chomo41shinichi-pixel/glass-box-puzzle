@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  >
+  <title>ガラス箱パズル</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- 上部（大きく）：3Dメイン画面＋隅の正面図 -->
+    <main class="stage-area" aria-label="ガラス容器の画面">
+      <div id="scene-container" class="scene-container"></div>
+
+      <header class="stage-header">
+        <h1 class="app-title">ガラス箱パズル</h1>
+      </header>
+
+      <!-- 上部の隅（小さく）：正面図 -->
+      <aside class="front-view-card" aria-label="正面図">
+        <div class="front-view-title">正面図</div>
+        <div id="front-view-grid" class="front-view-grid"></div>
+        <div id="front-view-heights" class="front-view-heights" aria-label="各列の高さ"></div>
+      </aside>
+
+      <div id="webgl-fallback" class="webgl-fallback" hidden>
+        3D表示を読み込めませんでした。Safariを再読み込みしてください。
+      </div>
+    </main>
+
+    <!-- 下部：操作エリア（段階1は容器の回転のみ） -->
+    <section class="controls-area" aria-label="操作ボタン">
+      <button id="btn-rotate" type="button" class="rotate-button">
+        <span class="rotate-icon" aria-hidden="true">⇄</span>
+        <span class="rotate-label">容器を90°回す</span>
+      </button>
+    </section>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
