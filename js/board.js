@@ -105,7 +105,7 @@ export function getLandingY(grid, x, z) {
 }
 
 /**
- * 今の位置（左の箱の列 leftCol）と距離（奥の縁からの行 targetZ: 0〜2）で
+ * 今の位置（左の箱の列 leftCol）と距離（手前の縁からの行 targetZ: 5〜3）で
  * 2個の箱を投げたときの着地先を計算する（影の表示と落下用）
  */
 export function previewPairLanding(grid, leftCol, targetZ, leftType, rightType) {

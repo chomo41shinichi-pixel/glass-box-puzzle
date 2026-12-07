@@ -61,7 +61,7 @@ function init() {
   // ゲーム状態（段階2）
   let grid = createInitialTestGrid();
   let leftCol = 2; // 0〜4（1〜5列目、最初は中央の3・4列目）
-  let targetZ = 0; // 0=近(奥から1マス目), 1=中(2マス目), 2=遠(3マス目)
+  let targetZ = 5; // 5=近(手前から1マス目), 4=中(2マス目), 3=遠(3マス目)
   let pairIndex = 0;
   let currentPair = [...STAGE2_TEST_PAIRS[pairIndex]];
   let translucentMinLayer = null;
@@ -157,7 +157,7 @@ function init() {
     syncUiAndPreview();
   });
 
-  // 投げる距離（近・中・遠：奥の縁から1〜3マス目）
+  // 投げる距離（近・中・遠：手前の縁から1〜3マス目）
   for (const btn of distButtons) {
     btn.addEventListener('click', () => {
       if (isThrowing || isCarryingIn) return;

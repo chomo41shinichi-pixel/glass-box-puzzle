@@ -54,11 +54,11 @@ export const BOX_TYPES = {
   },
 };
 
-// 投げる距離（奥の縁 z=0 が近・1マス目、z=1 が中・2マス目、z=2 が遠・3マス目）
+// 投げる距離（手前の縁 z=5 が近・1マス目、z=4 が中・2マス目、z=3 が遠・3マス目）
 export const THROW_DISTANCES = [
-  { key: 'near', label: '近', z: 0 },
-  { key: 'mid', label: '中', z: 1 },
-  { key: 'far', label: '遠', z: 2 },
+  { key: 'near', label: '近', z: 5 },
+  { key: 'mid', label: '中', z: 4 },
+  { key: 'far', label: '遠', z: 3 },
 ];
 
 // 中を確かめる表示：選んだ段以上を半透明にする（1始まり、nullは透かしなし）
